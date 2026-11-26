@@ -53,7 +53,14 @@ export interface Connection {
   id: string;
   state?: ConnectionState | null;
   providerId?: string | null;
+  /** Expiry of the current consent, the one granted most recently. */
   consentExpiresAt?: string | null;
+  /** When the current consent was revoked; null while it is not. */
+  consentRevokedAt?: string | null;
+  lastRefreshedAt?: string | null;
+  nextRefreshPossibleAt?: string | null;
+  /** State of the newest data fetch; null when none has been recorded. */
+  refreshState?: 'running' | 'succeeded' | 'failed' | null;
 }
 
 export interface ConnectionCreateResponse {
@@ -63,6 +70,7 @@ export interface ConnectionCreateResponse {
 }
 
 export interface RefreshAccepted {
+  connectionId?: string;
   status: 'Accepted';
   nextRefreshPossibleAt?: string | null;
 }
@@ -112,18 +120,20 @@ export type AccountPage = Page<Account>;
 
 export interface EnrichmentCategory {
   categoryId: number;
+  categoryKey?: string | null;
   categoryName?: string | null;
   subcategoryId?: number | null;
+  subcategoryKey?: string | null;
   subcategoryName?: string | null;
 }
 
 export interface Merchant {
   id?: string;
-  name?: string;
+  name?: string | null;
   logoUri?: string | null;
 }
 
-/** Null when enrichment is disabled for the partner. */
+/** Null when the transaction was not enriched at ingest (enrichment disabled for the partner at that time). */
 export interface Enrichment {
   category?: EnrichmentCategory | null;
   merchant?: Merchant | null;
@@ -204,11 +214,15 @@ export type WebhookReasonCode =
   | 'consent_expired'
   | 'consent_revoked'
   | 'authentication_failed'
+  | 'authentication_denied'
   | 'authentication_canceled'
   | 'authentication_timeout'
   | 'background_refresh_not_allowed'
   | 'provider_error'
-  | 'internal_error';
+  | 'internal_error'
+  | 'no_accounts'
+  | 'account_selection_timeout'
+  | 'account_selection_canceled';
 
 export interface WebhookReason {
   code: WebhookReasonCode;

@@ -1,6 +1,6 @@
 // @budgetbakers/partner-sdk - BudgetBakers Partner API server SDK.
 // Follows the Partner API v2 reference; the connection lifecycle actions
-// follow the v1.1 reference.
+// keep their v1.1 bodies there.
 
 export { BudgetBakers, ClientScope, DEFAULT_BASE_URL } from './client';
 export type {

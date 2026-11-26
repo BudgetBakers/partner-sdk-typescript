@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseEvent, sign, verify } from '../src/webhooks';
+import type { WebhookReasonCode } from '../src/types';
 
 const FIXTURES = resolve(import.meta.dirname, '../../../contract-tests/fixtures');
 
@@ -59,5 +60,39 @@ describe('webhooks.parseEvent — event vectors', () => {
     expect(parseEvent('')).toMatchObject({ kind: 'parse_error' });
     expect(parseEvent('[1,2]')).toMatchObject({ kind: 'parse_error' });
     expect(parseEvent('{"type":123}')).toMatchObject({ kind: 'unknown' });
+  });
+});
+
+describe('webhooks.parseEvent - selection reason codes', () => {
+  const body = (type: string, code: string) =>
+    JSON.stringify({
+      eventId: '0b1c2d3e-0000-4000-8000-000000000001',
+      type,
+      clientId: 'c1',
+      connectionId: 'conn1',
+      createdAt: '2026-11-23T10:00:00.000Z',
+      reason: { code, message: 'm' },
+    });
+
+  it.each([
+    ['ConnectionCreateFailed', 'no_accounts'],
+    ['ConnectionReconnectFailed', 'account_selection_timeout'],
+    ['ConnectionCreateFailed', 'weird_code'],
+    ['AuthenticationFailed', 'authentication_denied'],
+  ])('passes %s reason %s through', (type, code) => {
+    const parsed = parseEvent(body(type, code));
+    expect(parsed.kind).toBe('event');
+    if (parsed.kind === 'event') {
+      expect(parsed.reason?.code).toBe(code);
+    }
+  });
+
+  it('knows the codes as reason literals', () => {
+    const codes: WebhookReasonCode[] = [
+      'no_accounts',
+      'account_selection_timeout',
+      'authentication_denied',
+    ];
+    expect(codes).toHaveLength(3);
   });
 });

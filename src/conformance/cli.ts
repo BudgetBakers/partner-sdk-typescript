@@ -9,7 +9,7 @@ import { PartnerApiError } from '../errors';
 import { parseEvent, verify } from '../webhooks';
 import type { Account, ClientCreateRequest, ConnectSession } from '../types';
 
-const IDENTITY = { lang: 'typescript', sdk: '@budgetbakers/partner-sdk', version: '0.2.1' };
+const IDENTITY = { lang: 'typescript', sdk: '@budgetbakers/partner-sdk', version: '0.3.0' };
 
 interface DriverConfig {
   retryBaseMs: number;
@@ -204,7 +204,12 @@ const OPS: Record<string, OpFn> = {
   },
   'connectionsV2.get': async (_bb, scope, args) => {
     const c = await scope(args).connections.get(s(args, 'connectionId'));
-    return { id: c.id ?? null, state: c.state ?? null, consentExpiresAt: c.consentExpiresAt ?? null };
+    return {
+      id: c.id ?? null,
+      state: c.state ?? null,
+      consentExpiresAt: c.consentExpiresAt ?? null,
+      consentRevokedAt: c.consentRevokedAt ?? null,
+    };
   },
   'providersV2.listAll': async (bb, _scope, args) => {
     const codes: unknown[] = [];

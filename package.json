@@ -1,6 +1,6 @@
 {
   "name": "@budgetbakers/partner-sdk",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "BudgetBakers Partner API server SDK (AISP): typed client, webhooks verification, hosted connect sessions.",
   "license": "Apache-2.0",
   "homepage": "https://aisp-docs.bbapi.io",
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/BudgetBakers/partner-sdk-typescript.git"
   },
   "bugs": {
-    "email": "integration@budgetbakers.com"
+    "email": "partners@budgetbakers.com"
   },
   "keywords": [
     "budgetbakers",

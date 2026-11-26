@@ -36,12 +36,30 @@ export function unwrapData<T>(body: unknown): T {
   throw new TypeError('partner API: expected a { data } envelope');
 }
 
+/**
+ * Unwrap `{ "data": {...} }` when the body has that shape, else return the body
+ * as is. For the operations that answered bare bodies before 0.3.0, so a
+ * deployment that has not wrapped them yet keeps working.
+ */
+export function unwrapDataIfPresent<T>(body: unknown): T {
+  if (body !== null && typeof body === 'object' && 'data' in body) {
+    const data = (body as { data: unknown }).data;
+    if (data !== null && typeof data === 'object' && !Array.isArray(data)) return data as T;
+  }
+  return body as T;
+}
+
 export class Transport {
   constructor(private readonly opts: TransportOptions) {}
 
   /** request() for v2 single-resource operations: returns the envelope's `data`. */
   async requestData<T>(method: string, path: string, req: RequestOptions = {}): Promise<T> {
     return unwrapData<T>(await this.request<unknown>(method, path, req));
+  }
+
+  /** request() for the operations that answered bare bodies before 0.3.0; see unwrapDataIfPresent. */
+  async requestDataIfPresent<T>(method: string, path: string, req: RequestOptions = {}): Promise<T> {
+    return unwrapDataIfPresent<T>(await this.request<unknown>(method, path, req));
   }
 
   async request<T>(method: string, path: string, req: RequestOptions = {}): Promise<T> {

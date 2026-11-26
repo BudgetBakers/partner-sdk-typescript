@@ -1,8 +1,9 @@
 // The SDK surface: client-scoped ergonomics that hide the
 // X-Client-Id header, cursor-pagination async iterators, automatic
 // Idempotency-Key on creates (explicit override supported), and a
-// connect-session polling helper. Reads and creates live on /v2; the
-// connection lifecycle actions live on /v1.
+// connect-session polling helper. Every call goes to /v2: reads and creates
+// unwrap {data}, the connection lifecycle actions keep their unwrapped v1.1
+// bodies.
 
 import { randomUUID } from 'node:crypto';
 import { Transport, type RequestOptions } from './transport';
@@ -119,37 +120,41 @@ export class ClientScope {
     return this.transport.requestData<T>(method, path, { ...req, clientId: this.clientId });
   }
 
+  private requestDataIfPresent<T>(method: string, path: string, req: RequestOptions = {}): Promise<T> {
+    return this.transport.requestDataIfPresent<T>(method, path, { ...req, clientId: this.clientId });
+  }
+
   /** Delete this client and cascade to their connections, accounts and transactions. */
   async delete(): Promise<void> {
     await this.request<void>('DELETE', `/v2/clients/${encodeURIComponent(this.clientId)}`);
   }
 
   readonly connections = {
-    // Lifecycle actions (create, delete, refresh, reconnect, revoke) live on /v1.
     create: (params: { providerId: string } & IdempotentOptions): Promise<ConnectionCreateResponse> =>
-      this.request('POST', '/v1/connections', {
+      this.requestDataIfPresent('POST', '/v2/connections', {
         body: { providerId: params.providerId },
         idempotencyKey: params.idempotencyKey ?? randomUUID(),
       }),
-    /** The stored connection record: state, provider, consent expiry. */
+    /** The stored connection record: state, provider, consent expiry, last refresh. */
     get: (connectionId: string): Promise<Connection> =>
       this.requestData('GET', `/v2/connections/${encodeURIComponent(connectionId)}`),
     delete: async (connectionId: string): Promise<void> => {
-      await this.request<void>('DELETE', `/v1/connections/${encodeURIComponent(connectionId)}`);
+      await this.request<void>('DELETE', `/v2/connections/${encodeURIComponent(connectionId)}`);
     },
+    /** `nextRefreshPossibleAt` is null while the refresh runs; read the connection after it finishes. */
     refresh: (connectionId: string): Promise<RefreshAccepted> =>
-      this.request('POST', `/v1/connections/${encodeURIComponent(connectionId)}/refresh`),
+      this.requestDataIfPresent('POST', `/v2/connections/${encodeURIComponent(connectionId)}/refresh`),
     reconnect: (
       connectionId: string,
       params: IdempotentOptions = {},
     ): Promise<ConnectionCreateResponse> =>
-      this.request('POST', `/v1/connections/${encodeURIComponent(connectionId)}/reconnect`, {
+      this.requestDataIfPresent('POST', `/v2/connections/${encodeURIComponent(connectionId)}/reconnect`, {
         body: {},
         idempotencyKey: params.idempotencyKey ?? randomUUID(),
       }),
     /** Idempotent: revoking an already-Inactive connection is a no-op 200. */
     revoke: async (connectionId: string): Promise<void> => {
-      await this.request<void>('PATCH', `/v1/connections/${encodeURIComponent(connectionId)}/revoke`);
+      await this.request<void>('PATCH', `/v2/connections/${encodeURIComponent(connectionId)}/revoke`);
     },
     /** Every account of the connection, all pages walked; `Disabled` (unselected) accounts included. */
     listAccounts: async (connectionId: string): Promise<Account[]> => {
@@ -208,13 +213,13 @@ export class ClientScope {
       const body: Record<string, unknown> = { returnUrl: params.returnUrl };
       if (params.providerId !== undefined) body.providerId = params.providerId;
       if (params.connectionId !== undefined) body.connectionId = params.connectionId;
-      return this.request('POST', '/v2/connect-sessions', {
+      return this.requestDataIfPresent('POST', '/v2/connect-sessions', {
         body,
         idempotencyKey: params.idempotencyKey ?? randomUUID(),
       });
     },
     get: (sessionId: string): Promise<ConnectSession> =>
-      this.request('GET', `/v2/connect-sessions/${encodeURIComponent(sessionId)}`),
+      this.requestDataIfPresent('GET', `/v2/connect-sessions/${encodeURIComponent(sessionId)}`),
     /** Poll until the session reaches a terminal state (or maxPolls). */
     waitForTerminal: async (
       sessionId: string,
@@ -288,7 +293,7 @@ export class BudgetBakers {
   readonly partner = {
     /** Capability discovery — self-description of the calling partner + key mode. */
     getConfig: (): Promise<PartnerConfigResponse> =>
-      this.transport.request('GET', '/v2/partner/config'),
+      this.transport.requestDataIfPresent('GET', '/v2/partner/config'),
   };
 
   /** Webhook helpers: `verify` (signature) and `parseEvent` (typed events). */
